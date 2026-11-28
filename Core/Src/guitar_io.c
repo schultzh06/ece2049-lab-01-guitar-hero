@@ -27,6 +27,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include "Adafruit_TFTShield18_API.h"
+#include "game_timer.h"
 
 #define BTN_DEBOUNCE_MS 10
 
@@ -41,6 +42,7 @@ static const Pin leds[] = {
 static uint8_t stable = 0; // debounced current state
 static uint8_t candidate = 0;
 static uint8_t same_count = 0;
+static uint8_t same_select = 0;
 static volatile uint8_t press_edges = 0; // New presses, shared with main/game logic
 
 void guitar_io_init(void) {
@@ -123,9 +125,21 @@ void buttons_sample(void) {
 }
 
 bool select_pressed(void) {
-    static bool prev = false;
-    bool now = ~(TFTShield18_readButtons() & TFTSHIELD_BUTTON_IN);
-    bool edge = now && !prev; // Report only new presses
-    prev = now;
-    return edge;
+    static bool     stable    = false;
+    static bool     candidate = false;
+    static uint32_t changed_at = 0;
+
+    bool raw = !(TFTShield18_readButtons() & TFTSHIELD_BUTTON_IN);
+
+    if (raw != candidate) {
+        candidate  = raw;
+        changed_at = timer_ms();
+        return false;
+    }
+
+    if (candidate != stable && timer_ms() - changed_at >= BTN_DEBOUNCE_MS) {
+        stable = candidate;
+        return stable;
+    }
+    return false;
 }

@@ -37,8 +37,20 @@ typedef enum {
 static volatile GuitarState state = STATE_START;
 static volatile bool state_changed = true;
 
+static volatile uint16_t countdown_ms = 0;
+static volatile uint8_t countdown_digit = 3;
+static uint8_t countdown_drawn = 0; // Last countdown digit drawn
+
 /** ----- Screen Drawing ----- */
 
+/**
+ * @brief Prints a string of text at a given y value, with a given size and color.
+ * 
+ * @param str The string to print
+ * @param y The y value to print at
+ * @param size The desired text size
+ * @param color The desired text color
+ */
 static void draw_centered(const char *str, int16_t y, uint8_t size, uint16_t color) {
     int16_t x1, y1;
     uint16_t w, h;
@@ -59,20 +71,33 @@ static void draw_start(void) {
     draw_centered("to begin", 92, 1, ST77XX_WHITE);
 }
 
+static void draw_countdown(void) {
+    uint8_t d = countdown_digit;
+    if (d == countdown_drawn) return;
+    countdown_drawn = d;
+
+    Display_fillScreen(ST77XX_BLACK);
+
+    char buf[2] = { '0' + d, '\0'};
+    draw_centered(buf, Display_height() / 2 - 5, 5, ST77XX_WHITE);
+}
+
 static void draw_frame(void) {
     switch(state) {
         case STATE_START: break;
-        case STATE_COUNTDOWN: break;
+        case STATE_COUNTDOWN: draw_countdown();
         case STATE_PLAY_SONG: break;
         case STATE_GAME_OVER: break;
     }
 }
 
-void guitar_init(void) {
-
-}
+/** ----- State Transition Helpers ----- */
 
 static void set_state(GuitarState next) {
+    if (next == STATE_COUNTDOWN) {
+        countdown_ms = 0;
+        countdown_digit = 3;
+    }
     state = next;
     state_changed = true;
 }
@@ -80,12 +105,26 @@ static void set_state(GuitarState next) {
 static void enter_state(GuitarState next) {
     switch(next) {
         case STATE_START: draw_start();
-        case STATE_COUNTDOWN: break;
+        case STATE_COUNTDOWN: countdown_drawn = 0;
         case STATE_PLAY_SONG: break;
         case STATE_GAME_OVER: break;
     }
 }
 
+/** ----- State Tick Functions ----- */
+
+static void tick_countdown(void) {
+    countdown_ms++;
+
+    if (countdown_ms >= 3000) {
+        set_state(STATE_PLAY_SONG);
+        return;
+    }
+
+    countdown_digit = 3 - (countdown_ms / 1000);
+}
+
+// Main loop
 void guitar_update(void) {
     if (state_changed) {
         state_changed = false;
@@ -98,11 +137,16 @@ void guitar_update(void) {
     if (timer_frame_due()) draw_frame();
 }
 
+// ISR Tick loop
 void guitar_tick(void) {
     switch(state) {
         case STATE_START: break;
-        case STATE_COUNTDOWN: break;
+        case STATE_COUNTDOWN: tick_countdown();
         case STATE_PLAY_SONG: break;
         case STATE_GAME_OVER: break;
     }
+}
+
+void guitar_init(void) {
+
 }
