@@ -36,9 +36,8 @@
 #include "stm32h5xx_hal_gpio.h"
 #include "stm32h5xx_hal_tim.h"
 
-#include "simon_io.h"
-#include "simon.h"
-
+#include "game_timer.h"
+#include "guitar_io.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -200,14 +199,15 @@ int main(void)
 
   /* Place extra user setup code here */
 
-  simon_io_init();
-  simon_init();
+  timer_init();
+  guitar_io_init();
+  // TODO guitar_io_init, game_init  
 
   while (1)
   {
     /* Place application loop code here */
 
-    simon_update();
+    // TODO game_update
 
     /* USER CODE END WHILE */
 

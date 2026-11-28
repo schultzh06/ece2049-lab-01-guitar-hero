@@ -16,11 +16,11 @@
  *   CORRECT: Flashes all lights to show the player was corect
  */
  
-#include "simon.h"
+#include "guitar.h"
 #include "Adafruit_ST77xx_Macros.h"
 #include "main.h"
 #include "buzzer.h"
-#include "simon_io.h"
+#include "guitar_io.h"
 #include "stm32h5xx_hal.h"
 #include "stm32h5xx_hal_def.h"
 #include "stm32h5xx_hal_rng.h"
@@ -438,7 +438,7 @@ void state_correct(void) {
     }
 }
 
-void simon_init(void) {
+void guitar_init(void) {
     leds_all_off();
     buzzerDisable(&buzzer1);
 
@@ -451,7 +451,7 @@ void simon_init(void) {
     change_state(STATE_START);
 }
 
-void simon_update(void) {
+void guitar_update(void) {
 
     int8_t press = button_get_press();
 

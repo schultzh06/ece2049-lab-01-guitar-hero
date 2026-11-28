@@ -5,21 +5,21 @@
  * @date 2026-11-12
  */
 
-#ifndef SIMON_H
-#define SIMON_H
+#ifndef GUITAR_H
+#define GUITAR_H
 
 /**
  * @brief Reset the game and show the start screen.
  * 
  * Call once after the display, buzzer, and simon_io_init() are set up.
  */
-void simon_init(void);
+void guitar_init(void);
 
 /**
  * @brief Run one step of the game. Call every pass of the main loop.
  *
  * Non-blocking. Select returns to the start screen from any state.
  */
-void simon_update(void);
+void guitar_update(void);
 
 #endif

@@ -9,8 +9,8 @@
  * 
  */
 
-#ifndef SIMON_IO_H
-#define SIMON_IO_H
+#ifndef GUITAR_IO_H
+#define GUITAR_IO_H
 
 #include <stdint.h>
 #include <stdbool.h>
@@ -23,7 +23,7 @@
  * Enables the GPIOB/C clocks, sets LEDs as push-pull outputs
  * and buttons as inputs with pull-ups. Call once on start.
  */
-void simon_io_init(void);
+void guitar_io_init(void);
 
 /**
  * @brief Turn one LED on or off.

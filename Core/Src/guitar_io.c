@@ -20,7 +20,7 @@
  *   BTN4 (yellow): PB0; CN7-34
  */
 
-#include "simon_io.h"
+#include "guitar_io.h"
 #include "Adafruit_TFTShield18_Macros.h"
 #include "main.h"
 #include "stm32h5xx_hal.h"
@@ -38,7 +38,7 @@ static const Pin leds[] = {
     {GPIOC, GPIO_PIN_11}, {GPIOC, GPIO_PIN_12}, {GPIOC, GPIO_PIN_2}, {GPIOB, GPIO_PIN_0}
 };
 
-void simon_io_init(void) {
+void guitar_io_init(void) {
 
     // Enable GPIO port clocks
     RCC->AHB2ENR |= RCC_AHB2ENR_GPIOBEN | RCC_AHB2ENR_GPIOCEN;
