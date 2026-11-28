@@ -22,4 +22,6 @@ void guitar_init(void);
  */
 void guitar_tick(void);
 
+void guitar_update(void);
+
 #endif

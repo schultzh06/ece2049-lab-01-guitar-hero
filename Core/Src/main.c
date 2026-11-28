@@ -38,6 +38,7 @@
 
 #include "game_timer.h"
 #include "guitar_io.h"
+#include "guitar.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -201,13 +202,13 @@ int main(void)
 
   timer_init();
   guitar_io_init();
-  // TODO guitar_io_init, game_init  
+  guitar_init();
 
   while (1)
   {
     /* Place application loop code here */
 
-    // TODO game_update
+    guitar_update();
 
     /* USER CODE END WHILE */
 

@@ -9,6 +9,7 @@
 #include "stm32h533xx.h"
 #include "stm32h5xx.h"
 #include "guitar_io.h"
+#include "guitar.h"
 
 // Shared state: volatile because ISR changes it outside of main loop
 static volatile uint32_t ms_count = 0;
@@ -45,7 +46,7 @@ void TIM2_IRQHandler(void) {
         TIM2->SR = ~TIM_SR_UIF; // Clear
 
         ms_count++;
-
+        guitar_tick();
         buttons_sample();
         
         if (ms_count % FRAME_MS == 0) {
