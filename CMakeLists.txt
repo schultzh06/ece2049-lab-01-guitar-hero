@@ -73,6 +73,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/Core/Src/guitar_io.c
     ${CMAKE_CURRENT_SOURCE_DIR}/Core/Src/guitar.c
     ${CMAKE_CURRENT_SOURCE_DIR}/Core/Src/game_timer.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/Core/Src/song.c
 )
 
 # Add include paths

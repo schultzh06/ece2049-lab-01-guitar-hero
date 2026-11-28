@@ -1,23 +1,13 @@
 /**
- * @file simon.c
+ * @file guitar.c
  * @author Hayden Schultz, Frank Santen
- * @brief Game logic and TFT display for Simon Says.
- * @date 2026-11-12
- * 
- * Runs simon as a non blocking state machine. simon_update() is called every pass of the main loop.
- * reads one button press, and dispatches to the handler for the current state. Timing uses HAL_GetTick()
- * so the loop does not block.
- * 
- * States
- *   START: Menu, idle LED animation, SELECT starts a 3-2-1 countdown
- *   SHOW_SEQUENCE: Plays sequence on LEDs, buzzer, and on screen display
- *   WAIT_INPUT: Records and checks each button press
- *   GAME_OVER: Shows high scores, waits for SELECT (or 10s)
- *   CORRECT: Flashes all lights to show the player was corect
+ * @brief Game logic and TFT display for Guitar Hero.
+ * @date 2026-11-28
  */
  
 #include "guitar.h"
 #include "Adafruit_ST77xx_Macros.h"
+#include "game_timer.h"
 #include "main.h"
 #include "buzzer.h"
 #include "guitar_io.h"
@@ -48,21 +38,45 @@
 #define BAR_PAD 4
 
 extern Buzzer buzzer1;
-extern RNG_HandleTypeDef hrng;
 
 /** Game states, see file header */
 typedef enum {
     STATE_START,
-    STATE_SHOW_SEQUENCE,
-    STATE_WAIT_INPUT,
-    STATE_GAME_OVER,
-    STATE_CORRECT
-} SimonState;
+    STATE_COUNTDOWN,
+    STATE_PLAY_SONG,
+    STATE_GAME_OVER
+} GuitarState;
+
+static volatile GuitarState state = STATE_START;
+static volatile bool state_changed = true;
+
+static void set_state(GuitarState next) {
+    state = next;
+    state_changed = true;
+}
+
+static void enter_state(GuitarState next) {
+    switch(next) {
+        case STATE_START: break;
+        case STATE_COUNTDOWN: break;
+        case STATE_PLAY_SONG: break;
+        case STATE_GAME_OVER: break;
+    }
+}
+
+static void draw_frame(void) {
+
+}
 
 void guitar_init(void) {
 
 }
 
-void guitar_update(void) {
-
+void guitar_tick(void) {
+    if (state_changed) {
+        state_changed = false;
+        enter_state(state);
+    }
+    if (select_pressed() && state != STATE_START) set_state(STATE_START);
+    if (timer_frame_due()) draw_frame();
 }
