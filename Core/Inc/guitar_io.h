@@ -1,7 +1,7 @@
 /**
- * @file simon_io.h
+ * @file guitar_io.h
  * @author Hayden Schultz
- * @brief Hardware layer for the Simon Says game logic.
+ * @brief Hardware layer for the Guitar Hero game logic.
  * @date 2026-11-04
  * 
  * Exposes functions to initialize the GPIO pins through register writes,
@@ -26,6 +26,39 @@
 void guitar_io_init(void);
 
 /**
+ * @brief Read raw button state.
+ * 
+ * GPIO Reads only, so safe to call from ISR.
+ * 
+ * @return uint8_t: bit i = button i pressed.
+ */
+uint8_t buttons_read(void);
+
+/**
+ * @brief Call once per timer tick from the ISR.
+ * 
+ * Debounces buttons_read().
+ */
+void buttons_sample(void);
+
+/**
+ * @brief Bits for buttons that went from released to pressed since the last call.
+ * 
+ * @return uint8_t: bit i = button i pressed.
+ */
+uint8_t buttons_take_presses(void);
+
+/**
+ * @brief Select on the shield joystick.
+ * 
+ * Use in main loop only.
+ * 
+ * @return true: SELECT pressed
+ * @return false: SELECT not pressed
+ */
+bool select_pressed(void);
+
+/**
  * @brief Turn one LED on or off.
  * 
  * @param i LED index, 0 to NUM_COLORS - 1
@@ -37,12 +70,5 @@ void led_set(uint8_t i, bool on);
  * @brief Turn all LEDs off.
  */
 void leds_all_off(void);
-
-/**
- * @brief Check for a new button press.
- * 
- * @return int8_t Index 0 to NUM_COLORS - 1 of the button just pressed. -1 if no press.
- */
-int8_t button_get_press(void);
 
 #endif

@@ -2,6 +2,7 @@
  * @file game_timer.h
  * @author Hayden Schultz, Frank Santen
  * @brief TIM2-based 1 ms system tick for the Guitar Hero game.
+ * @date 2026-11-28
  */
  #ifndef GAME_TIMER_H
  #define GAME_TIMER_H
@@ -20,8 +21,5 @@
 
  /** True once per FRAME_MS; clears itself once read */
  bool timer_frame_due(void);
-
- /** True once per ms tick; clears itself once read */
- bool timer_tick_due(void);
 
  #endif

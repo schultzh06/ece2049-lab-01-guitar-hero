@@ -1,10 +1,17 @@
+/**
+ * @file game_timer.c
+ * @author Hayden Schultz, Frank Santen
+ * @brief Configures TIM2 timer setup and interrupts/ISR for Guitar game loop.
+ * @date 2026-11-28
+ */
+
 #include "game_timer.h"
 #include "stm32h533xx.h"
 #include "stm32h5xx.h"
+#include "guitar_io.h"
 
 // Shared state: volatile because ISR changes it outside of main loop
 static volatile uint32_t ms_count = 0;
-static volatile bool tick_flag = false;
 static volatile bool frame_flag = false;
 
 void timer_init(void) {
@@ -38,13 +45,12 @@ void TIM2_IRQHandler(void) {
         TIM2->SR = ~TIM_SR_UIF; // Clear
 
         ms_count++;
-        tick_flag = true;
+
+        buttons_sample();
         
         if (ms_count % FRAME_MS == 0) {
             frame_flag = true;
         }
-
-        if (ms_count % 500 == 0) GPIOC->ODR ^= GPIO_ODR_OD5;
     }
 }
 
@@ -52,12 +58,6 @@ void TIM2_IRQHandler(void) {
 
 uint32_t timer_ms(void) {
     return ms_count;
-}
-
-bool timer_tick_due(void) {
-    if (!tick_flag) return false;
-    tick_flag = false;
-    return true;
 }
 
 bool timer_frame_due(void) {

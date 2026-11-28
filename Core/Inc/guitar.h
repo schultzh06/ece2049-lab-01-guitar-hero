@@ -16,10 +16,10 @@
 void guitar_init(void);
 
 /**
- * @brief Run one step of the game. Call every pass of the main loop.
+ * @brief Run one step of the game. Called once per ms in ISR.
  *
- * Non-blocking. Select returns to the start screen from any state.
+ * TODO
  */
-void guitar_update(void);
+void guitar_tick(void);
 
 #endif

@@ -1,7 +1,7 @@
 /**
- * @file simon_io.c
+ * @file guitar_io.c
  * @author Hayden Schultz, Frank Santen
- * @brief Hardware layer for Simon Says game.
+ * @brief Hardware layer for Guitar Hero game.
  * @date 2026-11-04
  * 
  * Configures GPIO pins through register writes, provides LED control 
@@ -28,7 +28,7 @@
 #include <stdio.h>
 #include "Adafruit_TFTShield18_API.h"
 
-#define BTN_DEBOUNCE_MS 20
+#define BTN_DEBOUNCE_MS 10
 
 typedef struct { GPIO_TypeDef *port; uint16_t pin; } Pin;
 
@@ -37,6 +37,11 @@ static const Pin leds[] = {
 }, btns[] = {
     {GPIOC, GPIO_PIN_11}, {GPIOC, GPIO_PIN_12}, {GPIOC, GPIO_PIN_2}, {GPIOB, GPIO_PIN_0}
 };
+
+static uint8_t stable = 0; // debounced current state
+static uint8_t candidate = 0;
+static uint8_t same_count = 0;
+static volatile uint8_t press_edges = 0; // New presses, shared with main/game logic
 
 void guitar_io_init(void) {
 
@@ -76,16 +81,11 @@ void guitar_io_init(void) {
     GPIOB->PUPDR &= ~GPIO_PUPDR_PUPD0;
     GPIOB->PUPDR |= GPIO_PUPDR_PUPD0_0; 
 
-    for (int i = 0; i < 4; i++) {
-        HAL_GPIO_WritePin(leds[i].port, leds[i].pin, GPIO_PIN_SET);
-        HAL_Delay(300);
-        HAL_GPIO_WritePin(leds[i].port, leds[i].pin, GPIO_PIN_RESET);
-    }
 }
 
 void led_set(uint8_t i, bool on) {
-    if (on) leds[i].port->BSRR = leds[i].pin; // Set low bit -> off
-    else leds[i].port->BSRR = leds[i].pin << 16; // Set high bit -> on
+    if (on) leds[i].port->BSRR = leds[i].pin; // Set low bit -> on
+    else leds[i].port->BSRR = leds[i].pin << 16; // Set high bit -> off
 }
 
 void leds_all_off(void) {
@@ -94,27 +94,38 @@ void leds_all_off(void) {
     }
 }
 
-int8_t button_get_press(void) {
-    static int8_t held = -1;
-    static uint32_t last_change = 0;
-
-    int8_t current = -1;
-    for (int i = 0; i < NUM_COLORS; i++) {
+uint8_t buttons_read(void) {
+    uint8_t state = 0;
+    for (uint8_t i = 0; i < NUM_COLORS; i++) {
+        // Pressed pulls the pin low, so invert
         if (!(btns[i].port->IDR & btns[i].pin)) {
-            current = i;
-            break;
+            state |= (1U << i);
         }
     }
+    return state;
+}
 
-    uint32_t select = !(TFTShield18_readButtons() & TFTSHIELD_BUTTON_IN);
-    if (select) {
-        current = NUM_COLORS;
+void buttons_sample(void) {
+    uint8_t raw = buttons_read();
+
+    if (raw == candidate) {
+        if (same_count < BTN_DEBOUNCE_MS) same_count++;
+    } else {
+        candidate = raw;
+        same_count = 0;
     }
 
-    if (current == held) return -1;
-    if (HAL_GetTick() - last_change < BTN_DEBOUNCE_MS) return -1;
+    // Called every 1 ms from ISR, count as pressed only after BTN_DEBOUNCE_MS ms.
+    if (same_count == BTN_DEBOUNCE_MS && candidate != stable) {
+        press_edges |= candidate & ~stable; // set newly pressed bits only
+        stable = candidate;
+    }
+}
 
-    last_change = HAL_GetTick();
-    held = current;
-    return current;
+bool select_pressed(void) {
+    static bool prev = false;
+    bool now = ~(TFTShield18_readButtons() & TFTSHIELD_BUTTON_IN);
+    bool edge = now && !prev; // Report only new presses
+    prev = now;
+    return edge;
 }
