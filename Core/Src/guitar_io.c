@@ -112,7 +112,9 @@ uint8_t buttons_held(void) {
 }
 
 uint8_t buttons_take_presses(void) {
-    return press_edges;
+    uint8_t p = press_edges;
+    press_edges = 0;
+    return p;
 }
 
 void buttons_sample(void) {

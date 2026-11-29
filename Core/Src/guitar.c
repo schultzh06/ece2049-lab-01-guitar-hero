@@ -28,6 +28,7 @@
 #define HIT_Y (Display_height() - 16) // Hit line
 
 #define FALLING_NOTE_PAD 5
+#define STATS_PAD 5
 
 #define MAX_SONG_NOTES 128
 #define NOT_DRAWN INT16_MIN
@@ -163,6 +164,30 @@ static void draw_start(void) {
     draw_centered("to begin", 92, 1, ST77XX_WHITE);
 }
 
+static void draw_game_over(void) {
+    uint16_t bg_color = score > 0 ? ST77XX_GREEN : ST77XX_RED;
+    uint16_t text_color = score > 0 ? ST77XX_BLACK : ST77XX_WHITE;
+    char* msg = score > 0 ? "GOOD JOB!" : "YOU STINK!";
+
+    // Critical section: disable IRQ
+    NVIC_DisableIRQ(TIM2_IRQn);
+    int32_t s = score;
+    uint16_t h = hits, m = misses;
+    NVIC_EnableIRQ(TIM2_IRQn);
+
+    Display_fillScreen(bg_color);
+
+    char buf_score[24];
+    snprintf(buf_score, sizeof buf_score, "Your Score: %5ld", (long)s);
+
+    char buf_hm[24];
+    snprintf(buf_hm, sizeof(buf_hm), "%3u Hits, %3u Misses", h, m);
+
+    draw_centered(msg, 30, 2, text_color);
+    draw_centered(buf_score, 80, 1, text_color);
+    draw_centered(buf_hm, 92, 1, text_color);
+}
+
 static void draw_countdown(void) {
     uint8_t d = countdown_digit;
     if (d == countdown_drawn) return;
@@ -253,6 +278,41 @@ static void draw_notes(uint16_t idx, uint32_t song_ms, uint32_t idx_start_ms) {
 
 }
 
+static void draw_stats(void) {
+    // Critical section: disable IRQ
+    NVIC_DisableIRQ(TIM2_IRQn);
+    int32_t s = score;
+    uint16_t h = hits, m = misses;
+    uint8_t r = last_result;
+    bool chg = stats_changed;
+    stats_changed = false;
+    NVIC_EnableIRQ(TIM2_IRQn);
+
+    if (chg) {
+        char buf[24];
+        snprintf(buf, sizeof buf, "%5ld  H%3u M%3u", (long)s, h, m);
+
+        Display_setTextSize(1, 1);
+        Display_setTextColorWithBg(ST77XX_WHITE, ST77XX_BLACK);
+        Display_setCursor(STATS_PAD, HIT_Y + 1 + (Display_height() - HIT_Y - 1 - 8) / 2);
+        Display_print(buf);
+
+        static const char    *RESULT_TEXT[]  = { "READY", "  HIT", " MISS", "WRONG" };
+        static const uint16_t RESULT_COLOR[] = { ST77XX_WHITE, ST77XX_GREEN, ST77XX_RED, ST77XX_YELLOW };
+
+        if (r > 3) r = 0;
+
+        const char *txt = RESULT_TEXT[r];
+        int16_t w = (int16_t)strlen(txt) * 6;
+
+        Display_setTextSize(1, 1);
+        Display_setTextColorWithBg(RESULT_COLOR[r], ST77XX_BLACK);
+        Display_setCursor(Display_width() - STATS_PAD - w, HIT_Y + 1 + (Display_height() - HIT_Y - 1 - 8) / 2);
+        Display_print(txt);
+    }
+
+}
+
 static void draw_frame(void) {
     switch(state) {
         case STATE_START: break;
@@ -266,6 +326,7 @@ static void draw_frame(void) {
             NVIC_EnableIRQ(TIM2_IRQn);
 
             draw_notes(idx, now, start);
+            draw_stats();
             break;
         }
         case STATE_GAME_OVER: break;
@@ -289,10 +350,11 @@ static void set_state(GuitarState next) {
         judge_idx = 0;
         judge_start_ms = LEAD_MS;
         judge_hold_start = 0;
-        held_idx = 0;
+        held_idx = -1;
         held_ms = 0;
         last_result = 0;
         stats_changed = true;
+        (void)buttons_take_presses(); // Throw away stale presses
     }
     state = next;
     state_changed = true;
@@ -316,6 +378,7 @@ static void enter_state(GuitarState next) {
         }
         case STATE_GAME_OVER: {
             buzzerDisable(&buzzer1);
+            draw_game_over();
             break;
         }
     }

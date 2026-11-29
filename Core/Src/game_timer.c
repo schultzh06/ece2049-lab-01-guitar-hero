@@ -46,8 +46,8 @@ void TIM2_IRQHandler(void) {
         TIM2->SR = ~TIM_SR_UIF; // Clear
 
         ms_count++;
-        guitar_tick();
         buttons_sample();
+        guitar_tick();
         
         if (ms_count % FRAME_MS == 0) {
             frame_flag = true;
