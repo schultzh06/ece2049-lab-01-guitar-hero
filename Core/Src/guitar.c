@@ -21,6 +21,7 @@
 #include <stdbool.h>
 #include "Adafruit_ST7735_API.h"
 #include "Adafruit_ST7735_Macros.h"
+#include "stm32h5xx_hal_tim.h"
 #include <string.h>
 
 #define LEAD_MS 2000 // Time a note is visible before it's due
@@ -30,6 +31,29 @@
 
 #define MAX_SONG_NOTES 128
 #define NOT_DRAWN INT16_MIN
+
+#define GAP_MS 30 // Silence at the end of each note so repeats are audible
+
+#define EARLY_MS 150
+#define LATE_MS 150
+#define HIT_POINTS 100
+#define HOLD_POINTS 100 // Bonus for holding entire note
+#define MISS_PENALTY 50
+#define WRONG_PENALTY 25
+
+static volatile int32_t score = 0;
+static volatile uint16_t hits = 0;
+static volatile uint16_t misses = 0;
+
+static uint16_t judge_idx = 0; // Next unjudged note
+static uint32_t judge_start_ms = 0; // start time of notes[judge_idx]
+
+static int16_t held_idx = -1; // Note currently being held, -1 if none
+static uint32_t held_ms = 0;
+static uint32_t judge_hold_start = 0;
+
+static volatile uint8_t last_result = 0; // Feedback: 1 hit, 2 miss, 3 wrong
+static volatile bool stats_changed = true;
 
 static const Song *current = &SONG_ODE;
 static volatile uint32_t song_ms = 0;
@@ -77,6 +101,13 @@ static volatile bool state_changed = true;
 static volatile uint16_t countdown_ms = 0;
 static volatile uint8_t countdown_digit = 3;
 static uint8_t countdown_drawn = 0; // Last countdown digit drawn
+
+/** ----- Buzzer ----- */
+
+static void buzz_mute(bool mute) {
+    if (mute) buzzerDisable(&buzzer1);
+    else buzzerEnable(&buzzer1);
+}
 
 /** ----- Note Helpers ----- */
 
@@ -251,7 +282,17 @@ static void set_state(GuitarState next) {
     else if (next == STATE_PLAY_SONG) {
         song_ms = 0;
         note_idx = 0;
-        note_start_ms = 0;
+        note_start_ms = LEAD_MS;
+        score = 0;
+        hits = 0;
+        misses = 0;
+        judge_idx = 0;
+        judge_start_ms = LEAD_MS;
+        judge_hold_start = 0;
+        held_idx = 0;
+        held_ms = 0;
+        last_result = 0;
+        stats_changed = true;
     }
     state = next;
     state_changed = true;
@@ -260,6 +301,7 @@ static void set_state(GuitarState next) {
 static void enter_state(GuitarState next) {
     switch(next) {
         case STATE_START: {
+            buzzerDisable(&buzzer1);
             draw_start(); 
             break;
         }
@@ -273,9 +315,27 @@ static void enter_state(GuitarState next) {
             break;
         }
         case STATE_GAME_OVER: {
+            buzzerDisable(&buzzer1);
             break;
         }
     }
+}
+
+/** ----- Guitar Hero Logic Helpers ----- */
+
+static uint32_t note_dur(uint16_t i) {
+    return current->notes[i].beats * current->eighth_ms;
+}
+
+static uint8_t note_bit(uint16_t i) {
+    return 1U << note_style(&current->notes[i])->col;
+}
+
+static void finish_hold(void) {
+    if (held_idx < 0) return;
+    score += (int32_t)HOLD_POINTS * held_ms / note_dur(held_idx);
+    held_idx = -1;
+    stats_changed = true;
 }
 
 /** ----- State Tick Functions ----- */
@@ -293,18 +353,90 @@ static void tick_countdown(void) {
 
 static void tick_play_song(void) {
     song_ms++;
+    uint8_t presses = buttons_take_presses();
+    uint8_t held = buttons_held();
 
-    uint32_t dur = current->notes[note_idx].beats * current->eighth_ms;
+    /** ----- Playback: advance note, set pitch ----- */
 
-    if (song_ms - note_start_ms >= dur) {
-        note_start_ms += dur;
-        note_idx++;
+    if (song_ms == LEAD_MS) { // Note 0 reaches line
+        const SongNote *n = &current->notes[0];
+        buzzerSetNote(&buzzer1, n->pitch, n->octave);
+        buzzerEnable(&buzzer1);
+    } else if (song_ms > LEAD_MS) {
+        uint32_t dur = note_dur(note_idx);
+        uint32_t into = song_ms - note_start_ms;
 
-        if (note_idx >= current->length) {
-            set_state(STATE_GAME_OVER);
-            return;
+        if (into >= dur) {
+            note_start_ms += dur;
+            note_idx++;
+
+            if (note_idx >= current->length) {
+                finish_hold();
+                set_state(STATE_GAME_OVER);
+                return;
+            }
+            const SongNote *n = &current->notes[note_idx];
+            buzzerSetNote(&buzzer1, n->pitch, n->octave);
+            buzz_mute(false);
+        } else if (into == dur - GAP_MS) {
+            buzz_mute(true);
         }
     }
+
+    /** ----- Hold scoring ----- */
+
+    if (held_idx >= 0) {
+        uint32_t h_start = judge_hold_start;
+        uint32_t h_end = h_start + note_dur(held_idx);
+
+        if ((held & note_bit(held_idx)) && song_ms < h_end) {
+            held_ms ++;
+        } else {
+            finish_hold(); // Released or note ended
+        }
+    }
+
+    /** ----- Judge presses against the next note's window ----- */
+
+    if (presses && judge_idx < current-> length) {
+        uint8_t want = note_bit(judge_idx);
+        int32_t dt = (int32_t)(song_ms - judge_start_ms); // <0 early, >0 late
+        bool in_window = dt >= -EARLY_MS && dt <= LATE_MS;
+
+        if (in_window && (presses & want)) {
+            finish_hold(); // New hits end old holds
+            hits++;
+            score += HIT_POINTS;
+            held_idx = judge_idx;
+            held_ms = 0;
+            judge_hold_start = judge_start_ms;
+            last_result = 1;
+
+            judge_start_ms += note_dur(judge_idx);
+            judge_idx++;
+            presses &= ~want; // Anything left over is wrong
+        }
+
+        if (presses) {
+            score -= WRONG_PENALTY;
+            last_result = 3;
+        }
+
+        stats_changed = true;
+    }
+
+    /** ----- Miss: window closed, no hit ----- */
+
+    if (judge_idx < current->length && (int32_t)(song_ms - judge_start_ms) > LATE_MS) {
+        misses++;
+        score -= MISS_PENALTY;
+        last_result = 2;
+        stats_changed = true;
+
+        judge_start_ms += note_dur(judge_idx);
+        judge_idx++;
+    }
+
 }
 
 /** Main Loop: CPU driven, called from while loop in main.c. */

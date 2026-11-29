@@ -34,6 +34,8 @@ void guitar_io_init(void);
  */
 uint8_t buttons_read(void);
 
+uint8_t buttons_held(void);
+
 /**
  * @brief Call once per timer tick from the ISR.
  * 

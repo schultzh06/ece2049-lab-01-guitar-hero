@@ -107,6 +107,14 @@ uint8_t buttons_read(void) {
     return state;
 }
 
+uint8_t buttons_held(void) {
+    return stable;
+}
+
+uint8_t buttons_take_presses(void) {
+    return press_edges;
+}
+
 void buttons_sample(void) {
     uint8_t raw = buttons_read();
 
